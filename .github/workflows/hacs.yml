@@ -1,4 +1,4 @@
-name: HACS Validation
+name: Marketplace Validation
 
 on:
   pull_request:
@@ -9,10 +9,10 @@ permissions:
 
 jobs:
   hacs:
-    name: HACS Validation
+    name: Marketplace Validation
     runs-on: ubuntu-latest
     steps:
-      - name: HACS Action
+      - name: Validate Marketplace metadata
         uses: hacs/action@main
         with:
           category: integration
