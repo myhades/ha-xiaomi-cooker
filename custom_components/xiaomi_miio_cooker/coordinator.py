@@ -29,6 +29,11 @@ from .errors import command_error, recipe_error, validation_error
 from .profiles import CookingProfile, get_cmc301_menu_key, get_menu_key
 from .recipe_options import RecipeOptions, ScheduledRecipe, duration_choices
 
+try:
+    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable
+except ImportError:  # HA 2026.8
+    UpdateFailedUnreachable = UpdateFailed
+
 _LOGGER = logging.getLogger(__name__)
 
 type XiaomiCookerConfigEntry = ConfigEntry[XiaomiMiioCookerCoordinator]
@@ -317,7 +322,9 @@ class XiaomiMiioCookerCoordinator(DataUpdateCoordinator[CookerData]):
         except UnsupportedModelError as err:
             raise UpdateFailed(f"Unsupported Xiaomi cooker model: {err}") from err
         except DeviceException as err:
-            raise UpdateFailed(f"Unable to update Xiaomi cooker state: {err}") from err
+            raise UpdateFailedUnreachable(
+                f"Unable to update Xiaomi cooker state: {err}"
+            ) from err
 
     def _cancel_details_refresh(self) -> None:
         if self._details_task is not None:
