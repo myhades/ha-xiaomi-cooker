@@ -45,7 +45,7 @@ Enter the cooker IP address and token. The model is detected automatically; only
 
 ## Cooking
 
-Select a **Cooking menu** first. **Not selected** clears the preparation and disables the start button. The duration selector automatically chooses that recipe's default duration, and the supported taste and automatic keep-warm controls become available. Recipes without taste adjustment show **Default** as the only taste option. These controls prepare the next cook; selecting a menu or changing its options does not start heating.
+Select a **Cooking menu** first. **Not selected** clears the preparation and disables the start button. The duration selector automatically chooses that recipe's default duration, and the supported taste and automatic keep-warm controls become available. The taste selector is available only for fine rice and defaults to Medium. These controls prepare the next cook; selecting a menu or changing its options does not start heating.
 
 Press **Start cooking** to submit the selected recipe. **Stop cooking** is available while cooking, scheduled cooking or keeping warm. It stops independently of the menu selection. After a successful start, the preparation controls reset. On CMC301 and for normal3 scheduled starts, the selection also clears if the start result is uncertain; check the cooker state before retrying.
 
