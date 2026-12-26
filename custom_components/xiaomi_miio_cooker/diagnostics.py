@@ -24,6 +24,7 @@ SAFE_PROPERTIES = {
     "remote_control",
     "boiling",
     "history_samples",
+    "history_state",
     "recorded_temperature",
     "stage_source",
     "stage_raw",

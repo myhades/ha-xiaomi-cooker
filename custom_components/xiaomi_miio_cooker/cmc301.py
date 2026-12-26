@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from binascii import crc_hqx
 from time import monotonic
@@ -13,6 +14,8 @@ from .exceptions import CookerCommandError, RecipeValidationError
 from .models import CookerData, CookerStatusData
 from .recipe_options import RecipeOptions
 from .stages import history_payload, rice_history_stage
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def decode_profile(profile: str) -> bytes:
@@ -188,6 +191,7 @@ class Cmc301Backend:
     def __init__(self, device, metadata) -> None:
         self.device = device
         self.metadata = metadata
+        self._history_state = "pending"
         self._history_at = None
         self._history = ()
         self._history_context = None
@@ -265,6 +269,7 @@ class Cmc301Backend:
         context = (values["status_code"], values["recipe_id"], values["fault"])
         if context != self._history_context:
             self._history_context = context
+            self._history_state = "pending"
             self._history_at = None
             self._history = ()
             self._history_stage = None
@@ -295,23 +300,33 @@ class Cmc301Backend:
                     self._settings = None
                 self._settings_at = monotonic()
         elif kind == "history":
-            interval = (
-                30
-                if (values["status_code"] == 2 and values["recipe_id"] in (1, 2))
-                or (values["status_code"] in (2, 3, 4) and not self._history)
-                else 120
-            )
+            interval = 30 if values["status_code"] in (2, 3, 4) else 120
             if self._history_at is None or now - self._history_at >= interval:
                 try:
-                    payload = history_payload(
-                        self._read({"history": (2, 28)}, retries=0)["history"]
-                    )
+                    raw = self._read({"history": (2, 28)}, retries=0)["history"]
+                    payload = history_payload(raw)
                     self._history = tuple(value for value in payload if value != 0xAA)
                     self._history_stage = rice_history_stage(payload)
+                    self._history_state = (
+                        "available"
+                        if self._history
+                        else "missing"
+                        if raw is None
+                        else "empty"
+                        if payload or raw == ""
+                        else "invalid"
+                    )
                 except DeviceException:
                     self._history = ()
                     self._history_stage = None
-                self._history_at = monotonic()
+                    self._history_state = "read_failed"
+                _LOGGER.debug(
+                    "CMC301 temperature history: %s, samples=%d, recipe=%s",
+                    self._history_state,
+                    len(self._history),
+                    values["recipe_id"],
+                )
+                self._history_at = now
         else:
             raise ValueError("Unknown detail group")
         return self._build_snapshot(values)
@@ -332,6 +347,7 @@ class Cmc301Backend:
                 else None,
             }
         )
+        values["history_state"] = self._history_state
         values["history_samples"] = len(self._history)
         values["recorded_temperature"] = self._history[-1] if self._history else None
         values["stage_source"] = "temperature_history"
@@ -414,6 +430,7 @@ class Cmc301Backend:
     def start(self, profile: str):
         validate_bundled_profile(profile)
         self._require_idle()
+        self._history_state = "pending"
         self._history_at = None
         self._history = ()
         self._history_stage = None

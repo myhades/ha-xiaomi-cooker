@@ -81,6 +81,29 @@ def test_corrupt_and_unknown_heating_program_rejected():
         validate_bundled_profile(data.hex())
 
 
+def test_noodles_refresh_history_and_report_missing_samples(
+    device, metadata, monkeypatch
+):
+    clock = [0]
+    monkeypatch.setattr(
+        "custom_components.xiaomi_miio_cooker.cmc301.monotonic", lambda: clock[0]
+    )
+    device.values[2, 1] = 2
+    device.values[2, 19] = next(
+        int(r.profile[6:14], 16) for r in RECIPES if r.key == "noodles"
+    )
+    backend = Cmc301Backend(device, metadata)
+    assert backend.fetch_data().properties["recorded_temperature"] == 27
+    clock[0] = 30
+    device.values[2, 28] = "00021a35"
+    assert backend.fetch_data().properties["recorded_temperature"] == 53
+    clock[0] = 60
+    device.values[2, 28] = ""
+    snapshot = backend.fetch_data()
+    assert snapshot.properties["history_state"] == "empty"
+    assert snapshot.properties["recorded_temperature"] is None
+
+
 def test_feedback_units_partial_errors_and_history(device, metadata):
     backend = Cmc301Backend(device, metadata)
     snapshot = backend.fetch_data()
