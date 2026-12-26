@@ -1,7 +1,7 @@
-# Xiaomi Cooker
+# Home Assistant Xiaomi Cooker
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
-[![HACS](https://img.shields.io/badge/HACS-Custom-yellow.svg)](https://hacs.xyz/)
+[![Marketplace Custom](https://img.shields.io/badge/Marketplace-Custom-yellow.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Maintainer](https://img.shields.io/badge/maintainer-%40myhades-green)](https://github.com/myhades)
 [![Release](https://img.shields.io/github/v/release/myhades/ha-xiaomi-cooker)](https://github.com/myhades/ha-xiaomi-cooker/releases)
 
