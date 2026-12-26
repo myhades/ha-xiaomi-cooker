@@ -6,27 +6,30 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   pytest:
     name: Pytest (${{ matrix.ha }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
           - ha: "2026.8.0"
             requirements: requirements_test_min.txt
-          - ha: "2026.9.3"
+          - ha: "2026.12.3"
             requirements: requirements_test.txt
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.14"
 
@@ -37,10 +40,10 @@ jobs:
           uv pip install --system -r ${{ matrix.requirements }} ruff
 
       - name: Run Ruff lint
-        run: ruff check custom_components tests
+        run: ruff check custom_components tests .github/scripts
 
       - name: Check Ruff formatting
-        run: ruff format --check custom_components tests
+        run: ruff format --check custom_components tests .github/scripts
 
       - name: Run tests
         run: pytest -q
