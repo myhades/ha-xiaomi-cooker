@@ -36,63 +36,80 @@ To add the integration, navigate to "Settings" > "Devices & services" > "Add int
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=xiaomi_miio_cooker)
 
-Enter the cooker IP address and token. The model is detected automatically; only `xiaomi.cooker.cmc301` and `chunmi.cooker.normal3` are accepted. To change the IP address or token later, select "Reconfigure" from the integration menu. Leave the token blank to keep its current value. The integration verifies the cooker identity before saving changes, preserving existing entities.
+Enter the cooker's IP address and token. The model is detected automatically.
+
+To change the IP address or token later, select "Reconfigure" from the integration menu. Leave the token blank to keep its current value.
 
 ## Cooking
 
-Select a "Cooking menu" first. "Not selected" clears the preparation and disables the start button. The duration selector automatically chooses that recipe's default duration, and the supported taste and automatic keep-warm controls become available. The taste selector is available only for fine rice and defaults to Medium. These controls prepare the next cook; selecting a menu or changing its options does not start heating.
+Select a "Cooking menu" and adjust the duration, taste and automatic keep-warm settings for the next cook. Available options depend on the recipe.
 
-Press "Start cooking" to submit the selected recipe. "Stop cooking" is available while cooking, scheduled cooking or keeping warm. It stops independently of the menu selection. After a successful start, the preparation controls reset. On CMC301 and for normal3 scheduled starts, the selection also clears if the start result is uncertain; check the cooker state before retrying.
+Press "Start cooking" to start or schedule the recipe. Selecting a menu or changing its settings does not start cooking. If you're unsure whether a command succeeded, check the cooker state before retrying.
 
-While cooking, the menu, duration and taste selectors are unavailable. Separate "Current menu", "Current taste" and "Current duration" sensors show device feedback when available; they are unknown while idle. Duration values are in minutes.
+Press "Stop cooking" to stop cooking, cancel a scheduled recipe or end keep-warm mode.
 
 | Feature | CMC301 | normal3 |
-|---------|--------|---------|
-| Bundled recipes | 13 | 11 |
-| Cooking duration | Recipe-specific options | Recipe-specific options |
-| Taste | Fine rice only | Fine rice only |
+|---|---|---|
+| Built-in recipes | 13 | 11 |
+| Taste adjustment | Fine rice only | Fine rice only |
 | Automatic keep-warm | Supported recipes | Supported recipes |
 | Scheduled completion | Supported recipes | Supported recipes |
-| Save recipe to panel | Supported | Supported for custom-slot recipes |
-| Cooking stage and description | Fine and quick rice | Fine and quick rice |
-
-Duration choices use 5- or 10-minute intervals and include each recipe's bounds and default. Fixed-duration recipes provide one option. Automatic keep-warm is a parameter for the next recipe, not a general live toggle during cooking.
-
-## Additional Configuration
+| Save recipe to panel | Supported | Custom-slot recipes only |
+| Cooking stages | Fine and quick rice | Fine and quick rice |
 
 ### Scheduled Completion
 
-On both models, "Scheduled duration" is the number of minutes until the meal finishes, not the delay before cooking starts. Set it to 0 for an immediate start. The selected recipe determines whether scheduling is available and the minimum completion time.
+"Scheduled duration" sets how many minutes from now the meal should be ready. For example, enter 480 to finish in 8 hours. Set it to 0 to start immediately.
 
-normal3 supports scheduling for fine rice, quick rice, congee, cooking, sweet rice, brown rice and soup. Its protocol uses a local completion time: the integration converts the duration using Home Assistant’s configured time zone immediately before sending, following the official plugin’s use of phone local time. HA and the cooker must use the same time zone. The duration must exceed the cooking time and be at most 1439 minutes. Schedules crossing a daylight saving time change are rejected. Scheduled starts are sent once without automatic retries. This encoding has been compared with the supplied official plugin; acceptance and cancellation on the cooker still await a hardware test.
+The selected recipe determines whether scheduling is available and the minimum duration.
 
-The "Custom recipe" selector is editable only while idle on both models. It saves a bundled recipe with its default parameters to the panel without starting it or selecting a Cooking menu in HA. It shows "Other" for an identified recipe outside the bundled list; Other cannot be selected. normal3 reports its saved custom recipe independently and allows the extended recipes in this slot. CMC301 reports the saved recipe when the panel is in custom mode. Its candidates remain listed while cooking, with the selector disabled. Until the saved slot is observed, its selection is unknown; afterward, the last observed selection is retained until another observation or integration reload.
+On normal3, Home Assistant and the cooker must use the same time zone. The scheduled duration must exceed the cooking time and cannot exceed 1439 minutes. Scheduling across daylight saving time changes is not supported.
 
-### Feedback and Device Settings
+> Scheduled cooking on normal3 has not yet been verified on physical hardware.
 
-Feedback includes the current menu, working status, remaining time and duration. CMC301 also exposes an enum "Error" sensor (with the raw code in its attributes), remote-control permission, "Water boiled" and display settings. The water-boiled flag is used by the official plugin for the add-noodles reminder; it is not a continuous measurement of whether water is currently boiling. Other entities depend on the model.
+### Custom Recipe
 
-"Panel recipe lights" controls the CMC301 panel: "All" lights all recipe indicators with the selected recipe flashing; "Selected" lights only the selected recipe. Raw protocol values are included in diagnostic downloads and debug logs instead of separate entities.
+While the cooker is idle, use "Custom recipe" to save a recipe with its default settings to the cooker's control panel. This does not start cooking.
 
-"Panel auto off" offers "Off" and "2–10 minutes" on CMC301, or "Off" and "5–10 minutes" on normal3, in one-minute steps. Both models support "Completion notification", which controls the Xiaomi Home completion push notification, separately from the buzzer. Phone delivery still depends on the Xiaomi service and app permissions. normal3 also provides "Lid open alarm" and "Lid-open keep-warm timeout", with timeout options of 2, 4, 6, 8 and 10 minutes. normal3 settings can be changed while idle.
+"Other" indicates a saved recipe outside the built-in list.
 
-Temperature comes from recorded temperature history when no direct reading is available; it is not an instantaneous heater or power measurement. Fine and quick rice show five cooking stages based on the official plugin's temperature-history method. Other recipes do not use that stage mapping. The single "Cooking stage" sensor includes a translated description attribute; the former stage-description entity is removed on reload.
+### Cooking Status
 
-"Automatic keep warm" is unavailable during cooking on both models. normal3 settings are unavailable until the cooker is idle.
+Sensors show the current status, menu, duration, temperature and remaining time. Available sensors vary by model.
 
-CMC301 publishes its status, menu, duration and countdown after one core request. Other properties, temperature history and settings refresh afterward without delaying that update. Settings are cached for up to two minutes; changes made through HA update their readback immediately. Device requests remain serialized, so a command may still wait for a request already in progress. Normal polling remains every 30 seconds, with an immediate core refresh and a two-second follow-up after commands.
+"Remaining time" counts down during cooking and shows elapsed time during keep-warm mode. Its `time_direction` attribute indicates `remaining` or `elapsed`.
 
-"Cooking finished" is an event entity shared by both models. Each observed cooking cycle emits one `finished` event when the device reports completion or enters automatic keep-warm. Its state is the last event timestamp, with `event_type`, `recipe` and `keep_warm_type` attributes. Stopping, manual keep-warm and reconnecting to an already finished cycle do not emit completion events. Polling can miss a brief completion state or a cycle that finishes while disconnected.
+"Status" distinguishes automatic keep-warm (`automatic_keep_warm`) from manual keep-warm (`keep_warm`).
 
-"Status" distinguishes `automatic_keep_warm` from manual `keep_warm` on both models. "Current menu" retains the preceding recipe during automatic keep-warm and shows the keep-warm recipe for manual operation. "Current duration" shows the current phase's total minutes: the device's cooking or manual keep-warm duration, or the 1440-minute automatic keep-warm limit documented by both official plugins. Missing or ambiguous feedback remains unknown.
+On CMC301, "Water boiled" is a reminder to add noodles. It does not indicate continuous boiling.
 
-"Remaining time" uses whole minutes: time remaining during cooking, time elapsed during keep-warm, distinguished by its `time_direction` attribute (`remaining` or `elapsed`). CMC301 rounds remaining minutes up and elapsed minutes down; normal3 keeps the device's minute readings during cooking and keep-warm. While scheduled, normal3 uses the reported local completion time and HA's configured time zone to calculate minutes until completion, including reservations started in the app or on the panel. Missing or ambiguous completion times remain unknown. Current duration is the cooking duration, not the original reservation duration.
+### Cooking Finished
+
+The "Cooking finished" event entity emits a `finished` event when cooking completes or the cooker enters automatic keep-warm mode. Automations can use the `recipe` and `keep_warm_type` attributes.
+
+Stopping cooking manually or starting manual keep-warm does not trigger this event. Events may be missed while the cooker is disconnected.
+
+## Device Settings
+
+| Setting | CMC301 | normal3 |
+|---|:---:|:---:|
+| Panel auto off | ✓ | ✓ |
+| Panel recipe lights | ✓ | — |
+| Completion notification | ✓ | ✓ |
+| Lid open alarm | — | ✓ |
+| Lid-open keep-warm timeout | — | ✓ |
+
+"Completion notification" controls cooking completion notifications in the Xiaomi Home app independently of the buzzer.
+
+On normal3, device settings can only be changed while the cooker is idle.
 
 ## Actions
 
 ### Start a Recipe
 
-Use `xiaomi_miio_cooker.start_recipe` to submit a recipe and its parameters together, without changing the preparation controls. For example, schedule a 120-minute congee recipe on CMC301 to finish in 480 minutes:
+Use `xiaomi_miio_cooker.start_recipe` to start a recipe with the specified parameters.
+
+For example, schedule a 120-minute congee recipe on CMC301 to finish in 480 minutes:
 
 ```yaml
 action: xiaomi_miio_cooker.start_recipe
@@ -104,17 +121,23 @@ data:
   finish_in: 480
 ```
 
-Both CMC301 and normal3 support this action. Both accept `finish_in` for recipes that support scheduling. Only `jingzhu` accepts `taste: soft|middle|hard`. Omitted parameters use the bundled recipe defaults. Specify `device_id` when more than one cooker is loaded.
+Omitted parameters use the recipe defaults.
+
+- `device_id` is required if multiple cookers are configured.
+- `finish_in` is available for recipes that support scheduling.
+- `taste` is available for `jingzhu` only. Use `soft`, `middle` or `hard`.
 
 ### Start a Custom Profile
 
-`xiaomi_miio_cooker.start` accepts `profile` and an optional `device_id`. normal3 uses its own profile format. CMC301 accepts only bundled heating programs with supported parameter changes.
+Use `xiaomi_miio_cooker.start` with a `profile` and an optional `device_id`.
+
+normal3 uses its own profile format. CMC301 only accepts built-in heating programs with supported parameter changes.
 
 ## Feedback
 
 To report an issue, please include your cooker model, diagnostics and debug logs of this integration.
 
-Select "Download diagnostics" from the integration menu to export cached feedback without tokens, network addresses or device identifiers. This does not poll or control the cooker.
+Select "Download diagnostics" from the integration menu. The report excludes tokens, network addresses and device identifiers.
 
 You can enable debug logging in the UI (if possible) or add the following to your Home Assistant configuration:
 
